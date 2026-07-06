@@ -1,0 +1,10 @@
+services:
+  fake-news-api:
+    build: .
+    ports:
+      - "5000:5000"
+    environment:
+      MODEL_VERSION: v2
+      MIN_TEXT_LENGTH: 100
+      ABSTAIN_CONFIDENCE_THRESHOLD: 0.6
+

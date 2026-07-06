@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*.pkl
+.env
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+*.log
+.DS_Store
+Thumbs.db
+models/
+!models/v2/
+!models/v2/*.pkl
+!models/v2/*.json

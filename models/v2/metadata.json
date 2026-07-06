@@ -1,0 +1,89 @@
+{
+  "version": "v2",
+  "trained_at": "2026-07-03T18:11:52.919371+00:00",
+  "features": "title + text, TF-IDF word/bigram (max 50k)",
+  "models": [
+    "logistic_regression",
+    "linear_svm_calibrated",
+    "soft_voting_ensemble"
+  ],
+  "abstain_threshold": 0.6,
+  "cv_f1_mean": 0.9911,
+  "cv_f1_std": 0.0014,
+  "metrics": {
+    "logistic_regression": {
+      "accuracy": 0.9927,
+      "precision": 0.9927,
+      "recall": 0.9927,
+      "f1": 0.9927,
+      "mean_confidence": 0.9392,
+      "expected_calibration_error_proxy": 0.0627,
+      "latency_ms_per_sample": 0.0034
+    },
+    "linear_svm": {
+      "accuracy": 0.9979,
+      "precision": 0.9979,
+      "recall": 0.9979,
+      "f1": 0.9979,
+      "mean_confidence": 0.996,
+      "expected_calibration_error_proxy": 0.0053,
+      "latency_ms_per_sample": 0.0067
+    },
+    "ensemble": {
+      "accuracy": 0.9969,
+      "precision": 0.9969,
+      "recall": 0.9969,
+      "f1": 0.9969,
+      "mean_confidence": 0.9672,
+      "expected_calibration_error_proxy": 0.034,
+      "latency_ms_per_sample": 0.0065
+    },
+    "ensemble_with_abstain": {
+      "accuracy": 0.9981,
+      "precision": 0.9981,
+      "recall": 0.9981,
+      "f1": 0.9981,
+      "mean_confidence": 0.9693,
+      "expected_calibration_error_proxy": 0.0317,
+      "agree_rate": 0.9947,
+      "accept_rate": 0.9943,
+      "abstain_rate": 0.0057
+    }
+  },
+  "style_leakage": {
+    "accuracy": 0.9918,
+    "precision": 0.9919,
+    "recall": 0.9918,
+    "f1": 0.9918,
+    "mean_confidence": 0.9522,
+    "expected_calibration_error_proxy": 0.0507
+  },
+  "calibration_curve": {
+    "fraction_of_positives": [
+      0.0,
+      0.0,
+      0.0,
+      0.0007,
+      0.0015,
+      0.7676,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "mean_predicted_value": [
+      0.0028,
+      0.0071,
+      0.0136,
+      0.0261,
+      0.0651,
+      0.7354,
+      0.9618,
+      0.9788,
+      0.9876,
+      0.9944
+    ]
+  },
+  "train_samples": 31428,
+  "test_samples": 13470
+}

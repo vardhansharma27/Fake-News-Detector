@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fake News Detector</title>
+    <style>
+        :root {
+            --bg: #f0f2f5;
+            --card: #ffffff;
+            --primary: #1877f2;
+            --text: #1c1e21;
+            --muted: #65676b;
+            --fake: #e41e3f;
+            --genuine: #31a24c;
+            --uncertain: #f7b928;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            padding: 2rem 1rem;
+        }
+        .container {
+            background: var(--card);
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+            width: 100%;
+            max-width: 720px;
+        }
+        h1 { margin-top: 0; font-size: 1.75rem; }
+        .subtitle { color: var(--muted); margin-top: -0.5rem; margin-bottom: 1.5rem; }
+        textarea {
+            width: 100%;
+            height: 180px;
+            border: 1px solid #ccd0d5;
+            border-radius: 8px;
+            padding: 12px;
+            font-size: 15px;
+            resize: vertical;
+        }
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            margin: 1rem 0;
+        }
+        button {
+            border: none;
+            border-radius: 8px;
+            padding: 10px 16px;
+            font-size: 15px;
+            cursor: pointer;
+        }
+        button:disabled { opacity: 0.6; cursor: not-allowed; }
+        #check-btn { background: var(--primary); color: white; }
+        .sample-btn { background: #e4e6eb; color: var(--text); }
+        .spinner {
+            display: none;
+            width: 28px;
+            height: 28px;
+            border: 3px solid #e4e6eb;
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin: 1rem auto;
+        }
+        .spinner.visible { display: block; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        #result {
+            font-size: 1.2rem;
+            font-weight: 700;
+            min-height: 1.5rem;
+            margin-top: 0.5rem;
+        }
+        .confidence-wrap { margin-top: 1rem; }
+        .confidence-label {
+            display: flex;
+            justify-content: space-between;
+            color: var(--muted);
+            font-size: 0.9rem;
+            margin-bottom: 0.35rem;
+        }
+        .confidence-bar {
+            height: 10px;
+            background: #e4e6eb;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+        .confidence-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 999px;
+            transition: width 0.4s ease;
+        }
+        .votes, .warnings, .explanation {
+            margin-top: 1.25rem;
+            text-align: left;
+            background: #f7f8fa;
+            border-radius: 8px;
+            padding: 1rem;
+        }
+        .votes h3, .warnings h3, .explanation h3 {
+            margin: 0 0 0.5rem;
+            font-size: 0.95rem;
+        }
+        .vote-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 0.75rem;
+        }
+        .vote-card {
+            background: white;
+            border-radius: 8px;
+            padding: 0.75rem;
+            border: 1px solid #e4e6eb;
+        }
+        .vote-card .name {
+            font-size: 0.8rem;
+            color: var(--muted);
+            margin-bottom: 0.25rem;
+        }
+        .vote-card .value { font-weight: 600; font-size: 0.95rem; }
+        .warnings ul {
+            margin: 0;
+            padding-left: 1.2rem;
+            color: var(--muted);
+            font-size: 0.9rem;
+        }
+        .keyword-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+        }
+        .keyword {
+            background: #e4e6eb;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.85rem;
+        }
+        .keyword.genuine { background: #d4f5dc; color: #1b5e20; }
+        .keyword.fake { background: #fde2e4; color: #9b1c31; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Fake News Detector</h1>
+        <p class="subtitle">
+            LR + Linear SVM soft-voting ensemble. Abstains when models disagree or confidence is low.
+        </p>
+
+        <textarea id="news-input" placeholder="Paste news article here..."></textarea>
+
+        <div class="actions">
+            <button id="check-btn" onclick="checkNews()">Check News</button>
+            <button class="sample-btn" onclick="loadSample('genuine')">Try Genuine Sample</button>
+            <button class="sample-btn" onclick="loadSample('fake')">Try Fake Sample</button>
+        </div>
+
+        <div id="spinner" class="spinner"></div>
+        <p id="result"></p>
+
+        <div id="confidence-section" class="confidence-wrap hidden">
+            <div class="confidence-label">
+                <span>Ensemble confidence</span>
+                <span id="confidence-text">0%</span>
+            </div>
+            <div class="confidence-bar">
+                <div id="confidence-fill" class="confidence-fill"></div>
+            </div>
+        </div>
+
+        <div id="votes-section" class="votes hidden">
+            <h3>Model votes</h3>
+            <div id="vote-grid" class="vote-grid"></div>
+        </div>
+
+        <div id="warnings-section" class="warnings hidden">
+            <h3>Notes</h3>
+            <ul id="warnings-list"></ul>
+        </div>
+
+        <div id="explanation-section" class="explanation hidden">
+            <h3>Top influencing words (Logistic Regression)</h3>
+            <p><strong>Toward Genuine:</strong></p>
+            <div id="genuine-keywords" class="keyword-list"></div>
+            <p style="margin-top: 0.75rem;"><strong>Toward Fake:</strong></p>
+            <div id="fake-keywords" class="keyword-list"></div>
+        </div>
+    </div>
+
+    <script>
+        const SAMPLES = {
+            genuine: `WASHINGTON (Reuters) - Transgender people will be allowed for the first time to enlist in the U.S. military starting on Monday as ordered by federal courts, the Pentagon said on Friday, after President Donald Trump's administration decided not to appeal rulings that blocked his transgender ban. Two federal appeals courts, one in Washington and one in Virginia, last week rejected the administration's request to put on hold orders by lower court judges requiring the military to begin accepting transgender recruits on Jan. 1. Pentagon spokeswoman Heather Babb said in a statement: As mandated by court order, the Department of Defense is prepared to begin accessing transgender applicants for military service Jan. 1. All applicants must meet all accession standards.`,
+            fake: `Donald Trump just could not wish all Americans a Happy New Year and leave it at that. Instead, he had to give a shout out to his enemies, haters and the very dishonest fake news media. The former reality show star had just one job to do and he could not do it. What kind of president sends a New Year's greeting like this despicable, petty, infantile gibberish? Only Trump! His lack of decency won't even allow him to rise above the gutter long enough to wish the American citizens a happy new year! Who uses the word Haters in a New Years wish? So, to all the people who voted for this thinking he would change once he got into power, you were wrong!`
+        };
+
+        function loadSample(type) {
+            document.getElementById("news-input").value = SAMPLES[type];
+        }
+
+        function predictionColor(prediction) {
+            if (prediction === "Genuine News") return "var(--genuine)";
+            if (prediction === "Fake News") return "var(--fake)";
+            return "var(--uncertain)";
+        }
+
+        function renderKeywords(containerId, items, className) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = "";
+            if (!items || items.length === 0) {
+                container.innerHTML = `<span class="keyword">None detected</span>`;
+                return;
+            }
+            items.forEach(item => {
+                const span = document.createElement("span");
+                span.className = `keyword ${className}`;
+                span.textContent = item.word;
+                container.appendChild(span);
+            });
+        }
+
+        function renderVotes(modelVotes) {
+            const grid = document.getElementById("vote-grid");
+            grid.innerHTML = "";
+            const labels = {
+                logistic_regression: "Logistic Regression",
+                linear_svm: "Linear SVM",
+                ensemble: "Ensemble"
+            };
+            Object.entries(modelVotes || {}).forEach(([key, vote]) => {
+                const card = document.createElement("div");
+                card.className = "vote-card";
+                card.innerHTML = `
+                    <div class="name">${labels[key] || key}</div>
+                    <div class="value" style="color:${predictionColor(vote.prediction)}">
+                        ${vote.prediction}
+                    </div>
+                    <div class="name">${vote.confidence}% confidence</div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        async function checkNews() {
+            const newsText = document.getElementById("news-input").value.trim();
+            const resultElement = document.getElementById("result");
+            const button = document.getElementById("check-btn");
+            const spinner = document.getElementById("spinner");
+            const confidenceSection = document.getElementById("confidence-section");
+            const confidenceText = document.getElementById("confidence-text");
+            const confidenceFill = document.getElementById("confidence-fill");
+            const votesSection = document.getElementById("votes-section");
+            const warningsSection = document.getElementById("warnings-section");
+            const warningsList = document.getElementById("warnings-list");
+            const explanationSection = document.getElementById("explanation-section");
+
+            [
+                confidenceSection,
+                votesSection,
+                warningsSection,
+                explanationSection
+            ].forEach(el => el.classList.add("hidden"));
+
+            if (!newsText) {
+                resultElement.textContent = "Please enter some text to analyze.";
+                resultElement.style.color = "var(--fake)";
+                return;
+            }
+
+            button.disabled = true;
+            spinner.classList.add("visible");
+            resultElement.textContent = "";
+
+            try {
+                const response = await fetch("/predict", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ text: newsText })
+                });
+
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.error || "Request failed.");
+                }
+
+                const color = predictionColor(data.prediction);
+                const statusNote = data.status === "uncertain"
+                    ? ` (abstained: ${data.abstain_reason || "uncertain"})`
+                    : "";
+                resultElement.textContent = `Prediction: ${data.prediction}${statusNote}`;
+                resultElement.style.color = color;
+
+                confidenceSection.classList.remove("hidden");
+                confidenceText.textContent = `${data.confidence}%`;
+                confidenceFill.style.width = `${data.confidence}%`;
+                confidenceFill.style.background = color;
+
+                if (data.model_votes) {
+                    votesSection.classList.remove("hidden");
+                    renderVotes(data.model_votes);
+                }
+
+                if (data.warnings && data.warnings.length > 0) {
+                    warningsSection.classList.remove("hidden");
+                    warningsList.innerHTML = data.warnings.map(w => `<li>${w}</li>`).join("");
+                }
+
+                if (data.explanation) {
+                    explanationSection.classList.remove("hidden");
+                    renderKeywords("genuine-keywords", data.explanation.supports_genuine, "genuine");
+                    renderKeywords("fake-keywords", data.explanation.supports_fake, "fake");
+                }
+            } catch (error) {
+                resultElement.textContent = error.message || "Error connecting to the API.";
+                resultElement.style.color = "var(--fake)";
+            } finally {
+                button.disabled = false;
+                spinner.classList.remove("visible");
+            }
+        }
+    </script>
+</body>
+</html>
