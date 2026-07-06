@@ -1,5 +1,7 @@
 # Fake News Detector
 
+**Live demo:** https://fake-news-detector-0o72.onrender.com/
+
 End-to-end fake news classification system using **TF-IDF** features with **Logistic Regression** and **calibrated Linear SVM**, combined via **soft-voting ensemble**. The API **abstains** (returns `Uncertain`) when base models disagree or confidence is low.
 
 ## Why this design
